@@ -1,6 +1,6 @@
 # Reproducible research with R and AI
 
-Chris Brimacombe, 2026-12-10
+Chris Brimacombe, 2026-12-10, test
 
 Your project for the two-day workshop "Reproducible research with R and AI". You build it with Claude Code during the workshop: an analysis that runs from raw data to a manuscript draft with one command.
 
