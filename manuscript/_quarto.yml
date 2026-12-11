@@ -5,7 +5,10 @@ manuscript:
   article: index.qmd
 
 format:
-  html: default
+  html:
+    embed-resources: true
+    notebook-links: false
+    notebook-view: false
   docx: default
 
 execute:

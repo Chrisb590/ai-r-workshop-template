@@ -13,9 +13,208 @@ bibliography: references.bib
 
 <!-- Drafted on Day 2 from the code in R/ and analysis/run.R, then checked against it. -->
 
+```{r}
+#| include: false
+# Numbers in the text are read from outputs/, never typed
+spread <- read.csv("../outputs/spread.csv")
+```
+
+### Data
+
+We used the records of the round goby (*Neogobius melanostomus*) in the
+USGS Nonindigenous Aquatic Species (NAS) database, from a copy frozen on
+3 December 2026 and shared by all workshop participants. The analysis script
+downloaded this copy, which was never edited by hand. Each record has a date,
+coordinates, a status, a record type, and the HydroBASINS watershed the record
+falls in (`hybas_id`) [@lehner2013], added by the workshop instructors for
+records in the United States and Canada.
+
+### Cleaning
+
+All columns were read as text, except the latitude and longitude, which were
+read as numbers. The cleaning rules were applied in this order, and the
+number of records each rule removed was reported:
+
+1. Dates were read as calendar dates. Partial dates were kept: a year and
+   month was set to the first day of the month, and a year alone to the first
+   day of the year. The year was taken from the date, and so was the month,
+   except for dates given as a year alone, whose month was left missing so that
+   they were not counted as January.
+2. Province codes were written in full (`ON` and `ONT` as Ontario, `QC` as
+   Quebec).
+3. Records with the status *failed*, *extirpated*, or *eradicated* were
+   removed. Records with no status were kept.
+4. Records with the same coordinates and date were treated as duplicates, and
+   only the first was kept.
+
+No record was removed for where it is, nor for having no watershed.
+
+### Record counts
+
+The cleaned records were counted by year, status, and record type, for each
+combination found in the data. Records with no status were counted as their
+own group.
+
+### Watersheds
+
+Records with no watershed or no year were not used in the watershed counts,
+and their number was reported. For each watershed, we found the first year it
+had a record. From these first years, we counted, for every year from `r min(spread$year)` to
+`r max(spread$year)`, the watersheds first reached that year and the
+watersheds reached so far. Years with no records were included, with no new
+watersheds.
+
+We then fitted a logistic curve to the number of watersheds reached so far,
+$W$, against the year, $t$:
+
+$$
+W = \frac{a}{1 + \exp\left((x_{\mathrm{mid}} - t) / s\right)}
+$$
+
+where $a$ (`asym`) is the number of watersheds the count levels off at,
+$x_{\mathrm{mid}}$ (`xmid`) is the year the spread was the fastest, when half
+of $a$ is reached, and $s$ (`scal`) is the pace of the rise, in years: the
+smaller, the faster. The curve was fitted by nonlinear least squares with the
+self-starting logistic model of the `stats` package (`nls()` with
+`SSlogis()`), which needs no starting values. Because the counts are
+cumulative, successive values are not independent, and the standard errors of
+the parameters are likely underestimated.
+
+### Figures
+
+We plotted the number of watersheds reached so far each year, with the fitted
+curve. We also mapped the records by their coordinates in panels, each showing
+every record up to a cut-off year, so that the panels show the spread building
+up.
+
+### Reproducibility
+
+The analysis was done in R `r getRversion()` [@R] with the packages dplyr
+`r packageVersion("dplyr")` [@dplyr], readr `r packageVersion("readr")`
+[@readr], and ggplot2 `r packageVersion("ggplot2")` [@ggplot2]. Every step,
+from downloading the raw data to the figures and tables, is run by one script,
+`analysis/run.R`, and each step is a documented function. The cleaning step is
+covered by automated tests.
+
 ## Results
 
 <!-- The figure and the numbers, read from outputs/. -->
+
+```{r}
+#| include: false
+# Every number below is computed here from outputs/, never typed
+records <- read.csv("../outputs/records.csv")
+parameters <- read.csv("../outputs/parameters.csv")
+# spread was read at the start of the Methods
+
+n <- function(x) format(x, big.mark = ",")
+pct <- function(x, total) paste0(round(100 * x / total), "%")
+
+# Records
+total_records <- sum(records$records)
+by_year <- aggregate(records ~ year, data = records, FUN = sum)
+peak_year <- by_year[which.max(by_year$records), ]
+no_status <- sum(records$records[is.na(records$status)])
+by_status <- aggregate(records ~ status, data = records, FUN = sum)
+by_status <- by_status[order(-by_status$records), ]
+by_type <- aggregate(records ~ record_type, data = records, FUN = sum)
+by_type <- by_type[order(-by_type$records), ]
+records_in <- function(years) sum(records$records[records$year %in% years])
+last_two <- tail(sort(unique(records$year)), 2)
+nineties <- 1990:1999
+since_2010 <- records$year >= 2010
+personal_90s <- sum(records$records[records$record_type == "Personal communication" &
+  records$year %in% nineties])
+literature_2010 <- sum(records$records[records$record_type == "Literature" & since_2010])
+
+# Watersheds
+total_watersheds <- max(spread$watersheds)
+first_year <- min(spread$year)
+first_watersheds <- spread$watersheds[spread$year == first_year]
+peak_new <- spread[which.max(spread$new_watersheds), ]
+no_new_years <- spread$year[spread$new_watersheds == 0]
+last_decade <- seq(max(spread$year) - 9, max(spread$year))
+new_last_decade <- sum(spread$new_watersheds[spread$year %in% last_decade])
+
+# Logistic fit
+estimate <- function(p) parameters$estimate[parameters$parameter == p]
+std_error <- function(p) parameters$std_error[parameters$parameter == p]
+```
+
+### Records
+
+After cleaning, `r n(total_records)` records remained, from
+`r min(records$year)` to `r max(records$year)`. The year with the most
+records was `r peak_year$year`, with `r n(peak_year$records)` records; the
+last two years, `r last_two[1]` and `r last_two[2]`, had
+`r n(records_in(last_two[1]))` and `r n(records_in(last_two[2]))` records.
+
+Most records had no status: `r n(no_status)`
+(`r pct(no_status, total_records)`). Of the records with a status, the most
+common was *`r by_status$status[1]`* (`r n(by_status$records[1])` records).
+By record type, *`r by_type$record_type[1]`* records were the most numerous
+(`r n(by_type$records[1])` of `r n(total_records)`) (@tbl-records). Personal
+communications were most of the records of the 1990s (`r n(personal_90s)` of
+`r n(records_in(nineties))`), and literature records almost all of those since
+2010 (`r n(literature_2010)` of `r n(sum(records$records[since_2010]))`).
+
+```{r}
+#| label: tbl-records
+#| tbl-cap: "Cleaned records by status and by record type."
+#| echo: false
+status_table <- aggregate(
+  records ~ status,
+  data = transform(records, status = ifelse(is.na(status), "(no status)", status)),
+  FUN = sum
+)
+type_table <- aggregate(records ~ record_type, data = records, FUN = sum)
+summary_table <- rbind(
+  data.frame(Group = "Status", Value = status_table$status, Records = status_table$records),
+  data.frame(Group = "Record type", Value = type_table$record_type, Records = type_table$records)
+)
+summary_table$Records <- n(summary_table$Records)
+knitr::kable(summary_table, row.names = FALSE, align = c("l", "l", "r"))
+```
+
+### Spread across watersheds
+
+The records reached `r total_watersheds` watersheds in total. The first
+records, in `r first_year`, were in `r first_watersheds`
+watershed`r if (first_watersheds == 1) "" else "s"`. The most watersheds
+were first reached in `r peak_new$year` (`r peak_new$new_watersheds`), and
+`r length(no_new_years)` years added no new watershed
+(`r paste(no_new_years, collapse = ", ")`). In the last ten years, from
+`r min(last_decade)` to `r max(last_decade)`, `r new_last_decade` new
+watersheds were reached.
+
+The logistic curve was fitted to the number of watersheds reached so far
+(@fig-spread). It levels off at `r round(estimate("asym"))` watersheds
+(standard error `r round(std_error("asym"), 1)`), close to the
+`r total_watersheds` reached by `r max(spread$year)`. The spread was the
+fastest in `r round(estimate("xmid"), 1)` (standard error
+`r round(std_error("xmid"), 2)`), and the pace of the rise was
+`r round(estimate("scal"), 2)` years (standard error
+`r round(std_error("scal"), 2)`) (@tbl-parameters).
+
+```{r}
+#| label: tbl-parameters
+#| tbl-cap: "Parameters of the logistic curve fitted to the watersheds reached so far: `asym`, the number of watersheds the count levels off at; `xmid`, the year the spread was the fastest; `scal`, the pace of the rise, in years (the smaller, the faster)."
+#| echo: false
+knitr::kable(
+  parameters,
+  col.names = c("Parameter", "Estimate", "Standard error"),
+  digits = 2,
+  row.names = FALSE
+)
+```
+
+![Watersheds reached so far each year (points), with the fitted logistic curve (line).](../outputs/spread.png){#fig-spread}
+
+On the map (@fig-map), the records reach the western end of Lake Superior by
+the first panel, run down the St. Lawrence River by the second, and down the
+Illinois River and the Mississippi by the last.
+
+![Round goby records, each panel showing every record up to a cut-off year.](../outputs/map.png){#fig-map}
 
 ## Discussion
 
@@ -24,6 +223,33 @@ bibliography: references.bib
 ## Use of AI
 
 <!-- The AI-use statement: the tool, what it was used for, and what the authors reviewed. -->
+
+We used Claude Code (Anthropic), with the Claude Opus 5.5 model, in
+December 2026.
+
+**What it was used for.** Claude Code wrote the R functions of the
+analysis (download, cleaning, record counts, watershed counts, the logistic
+fit, and the two figures), the script that runs them, `analysis/run.R`, and
+the tests of the cleaning step, following the function names, arguments,
+outputs, and rules of the workshop exercise sheets. It also drafted the
+Methods and Results of this manuscript. In the Results, every number, table,
+and figure is computed from the outputs of the analysis when the manuscript
+is rendered, not typed. The references were taken from R's `citation()` and
+from a DOI lookup, not written from the model's memory.
+
+**What the authors reviewed.** We read every change before committing it,
+checked it against the project's review checklist (paths, rows lost, hard-coded
+values, invented functions, packages, scope, tests, and claims), and ran the
+whole analysis from an empty data folder. We compared every result with the
+expected numbers of the exercise sheets. This comparison found one error: a
+rule meant for the watershed counts had been applied during cleaning, so 18
+records were wrongly removed. It was corrected before the results were
+reported. The expected values in the tests were worked out by hand from the
+rules, not taken from the functions' output. We checked each sentence of the
+Methods and Results against the code and the outputs.
+
+**Data.** The data are public records from the USGS NAS database. No
+confidential or sensitive data were given to the model.
 
 ## References
 
