@@ -26,8 +26,8 @@ clean_occurrences(
 | Provinces | 0 | 13,626 |
 | Excluded statuses | 1 | 13,625 |
 | Duplicates | 567 | 13,058 |
-| No year | 0 | 13,058 |
-| No watershed | 18 | 13,040 |
+
+The 18 records with no watershed are kept: they are in the St. Lawrence estuary, which HydroBASINS treats as sea.
 
 Check:
 
@@ -50,7 +50,7 @@ records <- summarise_records(occurrences)
 readr::write_csv(records, "outputs/records.csv")
 ```
 
-One row per year, status and record type found: `year`, `status`, `record_type`, `records`. 177 rows; the records add up to 13,040.
+One row per year, status and record type found: `year`, `status`, `record_type`, `records`. 177 rows; the records add up to 13,058.
 
 - [x] Number of records per year.
 - [x] Where they come from: `status` and `record_type`.
@@ -61,14 +61,14 @@ spread <- summarise_spread(occurrences)
 readr::write_csv(spread, "outputs/spread.csv")
 ```
 
-One row per year, ordered by time: `year`, `new_watersheds` (first reached that year, 0 when none), `watersheds` (reached so far). 37 rows, every year from 1990 to 2026 (1991 and 1992 have no records); 208 watersheds in total. The 18 records without `hybas_id` were removed in cleaning.
+One row per year, ordered by time: `year`, `new_watersheds` (first reached that year, 0 when none), `watersheds` (reached so far). 37 rows, every year from 1990 to 2026 (1991 and 1992 have no records); 208 watersheds in total. The 18 records with no watershed (and any with no year) are not used, and their number is reported.
 
 ```r
 parameters <- fit_spread(spread)
 readr::write_csv(parameters, "outputs/parameters.csv")
 ```
 
-Logistic curve of `watersheds` against `year` (`nls()` with `SSlogis()`; the model choice is an assumption, to confirm against the exercise sheet). One row per parameter: `parameter`, `estimate`, `std_error`. asym ≈ 207 watersheds, xmid ≈ 2006.6, scal ≈ 5.3 years.
+Logistic curve of `watersheds` against `year` (`nls()` with `SSlogis()`, as in the exercise sheet). One row per parameter: `parameter`, `estimate`, `std_error`. asym ≈ 207 watersheds, xmid ≈ 2006.6, scal ≈ 5.3 years.
 
 ## 4. Plot and save the figure to `outputs/`: done
 
@@ -81,9 +81,9 @@ Points: watersheds reached so far, each year. Line: the fitted curve `asym / (1 
 
 ```r
 spread_map <- map_spread(occurrences, by_years = c(1995, 2005, 2015, 2026))
-ggplot2::ggsave("outputs/spread_map.png", spread_map, width = 8, height = 6)
+ggplot2::ggsave("outputs/map.png", spread_map, width = 8, height = 6)
 ```
 
-One panel per year of `by_years`, each with every record up to that year. No basemap (it would need a new package). Records after 2026, in no panel: 0. The `by_years` values and the file name are assumptions, to confirm against the exercise sheet.
+One panel per year of `by_years`, each with every record up to that year. No basemap (it would need a new package). Records in no panel (after 2026, or no year): 0. `by_years` and `outputs/map.png` as in the exercise sheet.
 
 ## 5. Render the manuscript draft

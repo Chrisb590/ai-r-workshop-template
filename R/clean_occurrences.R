@@ -13,9 +13,10 @@
 #'    no status are kept, and their status stays missing.
 #' 4. Records with the same coordinates and date are duplicates: only the
 #'    first is kept.
-#' 5. Records with no year (a date that could not be read, or none) are
-#'    removed.
-#' 6. Records with no watershed (`hybas_id`) are removed.
+#'
+#' No record is removed for where it is, nor for having no watershed
+#' (`hybas_id`): [summarise_spread()] leaves those out of the watershed
+#' counts and reports them.
 #'
 #' @param occurrences The records as read, every column as text except
 #'   `decimalLatitude` and `decimalLongitude`.
@@ -66,20 +67,9 @@ clean_occurrences <- function(occurrences, exclude_status) {
     dplyr::distinct(decimalLatitude, decimalLongitude, date, .keep_all = TRUE)
   n <- c(n, nrow(occurrences))
 
-  # 5. No year
-  occurrences <- occurrences |>
-    dplyr::filter(!is.na(year))
-  n <- c(n, nrow(occurrences))
-
-  # 6. No watershed
-  occurrences <- occurrences |>
-    dplyr::filter(!is.na(hybas_id))
-  n <- c(n, nrow(occurrences))
-
   # Report how many records each rule removes
   removed <- data.frame(
-    Rule = c("Dates", "Provinces", "Excluded statuses", "Duplicates",
-             "No year", "No watershed"),
+    Rule = c("Dates", "Provinces", "Excluded statuses", "Duplicates"),
     Removed = -diff(n),
     `Records left` = n[-1],
     check.names = FALSE

@@ -63,7 +63,7 @@ spread_plot <- plot_spread(spread, parameters)
 ggplot2::ggsave("outputs/spread.png", spread_plot, width = 6, height = 4)
 
 spread_map <- map_spread(occurrences, by_years = c(1995, 2005, 2015, 2026))
-ggplot2::ggsave("outputs/spread_map.png", spread_map, width = 8, height = 6)
+ggplot2::ggsave("outputs/map.png", spread_map, width = 8, height = 6)
 
 
 # 5. Render the manuscript draft
